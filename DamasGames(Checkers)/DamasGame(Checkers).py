@@ -30,6 +30,27 @@ class TableroDamas(QWidget):
         self.setMouseTracking(True)
 
     def mousePressEvent(self, event):
+
+        # --- INTERCEPTOR DE SOPLADO SELECTIVO AL BOT ---
+        if self.main_window.game_active and self.main_window.esperando_eleccion_soplado:
+            box_size = 50
+            col = int(event.position().x() // box_size)
+            fila = int(event.position().y() // box_size)
+            if (fila, col) in self.main_window.candidatos_soplado_bot:
+                self.main_window.MyBoard[fila][col] = 0
+                self.main_window.actualizar_contadores_interfaz()
+                self.main_window.esperando_eleccion_soplado = False
+                self.main_window.candidatos_soplado_bot.clear()
+                self.main_window.status_bar.showMessage(f"💨 ¡SOPLADO TÁCTICO! Eliminaste la ficha del BOT en ({fila}, {col}).")
+                self.update()
+                if self.main_window.datos_cierre_turno_bot:
+                    fd, cd, val_bot = self.main_window.datos_cierre_turno_bot
+                    self.main_window.datos_cierre_turno_bot = None
+                    self.main_window.finalizar_turno_bot(fd, cd, val_bot)
+            else:
+                self.main_window.status_bar.showMessage("⚠️ Haz clic sobre una de las fichas del BOT resaltadas en rosa.")
+            return
+
         """v2.5: Turno humano con Arquitectura Inmutable y Foto Pre-Movimiento."""
         if not self.main_window.game_active or self.main_window.turno_actual != "HUMANO":
             return
@@ -76,6 +97,7 @@ class TableroDamas(QWidget):
                     self.main_window.pieza_seleccionada = None
                     self.main_window.movimientos_validos.clear()
                     self.update()
+                    self.main_window.registrar_progreso_tablas(hubo_captura=True, valor_pieza_movida=valor_pieza)
                     self.main_window.cambiar_turno("BOT")
                     return
 
@@ -95,6 +117,7 @@ class TableroDamas(QWidget):
                     self.main_window.pieza_seleccionada = None
                     self.main_window.movimientos_validos.clear()
                     self.update()
+                    self.main_window.registrar_progreso_tablas(hubo_captura=True, valor_pieza_movida=valor_pieza)
                     self.main_window.cambiar_turno("BOT")
             return
         # --- CASO B: TURNO NORMAL ESTÁNDAR (PRIMER CLIC DEL MOVIMIENTO DEL JUGADOR) ---
@@ -140,12 +163,13 @@ class TableroDamas(QWidget):
             self.main_window.status_bar.showMessage(f"Ficha seleccionada en ({fila}, {col})")
             self.update()
 
+
         elif self.main_window.pieza_seleccionada and (fila, col) in self.main_window.movimientos_validos:
             f_origen, c_origen = self.main_window.pieza_seleccionada
             valor_pieza = self.main_window.MyBoard[f_origen][c_origen]
 
-            # Tomamos de nuevo la foto del peso máximo original para el arbitraje posterior (Paso 4)
-            _, peso_max_arbitraje = self.main_window.obtener_piezas_con_maxima_captura_global("HUMANO")
+            # FOTO PRE-MOVIMIENTO EXACTA (Antes de alterar la matriz física)
+            piezas_max_pre, peso_max_arbitraje = self.main_window.obtener_piezas_con_maxima_captura_global("HUMANO")
             fue_salto_captura = False
             df_usado = 1 if fila > f_origen else -1
             dc_usado = 1 if col > c_origen else -1
@@ -157,6 +181,7 @@ class TableroDamas(QWidget):
                     self.main_window.MyBoard[f_scan][c_scan] = 0
                     fue_salto_captura = True
                     break
+
                 f_scan += df_usado
                 c_scan += dc_usado
 
@@ -184,65 +209,46 @@ class TableroDamas(QWidget):
                 else:
                     # --- LA CADENA DE SALTOS TERMINÓ DEFINITIVAMENTE ---
                     fue_soplada_por_peso = False
-                    comidas_realizadas = 1  # Se asume 1 si llegó aquí tras un salto simple
+                    comidas_realizadas = 1
 
-                    if self.main_window.regla_soplado_automatico:
-                        # AUDITORÍA v2.5: Comparamos contra la foto fija (peso_max_arbitraje)
-                        # El radar de soplado ahora es externo y no ensucia la matriz real
-                        if comidas_realizadas < peso_max_arbitraje:
-                            piezas_infractoras, _ = self.main_window.obtener_piezas_con_maxima_captura_global("HUMANO")
-                            if piezas_infractoras:
-                                for fi, ci in piezas_infractoras:
-                                    # ESCUDO: Solo borrar si la pieza sigue ahí y es humana
-                                    if self.main_window.MyBoard[fi][ci] in (2, 4):
-                                        self.main_window.MyBoard[fi][ci] = 0
-                                        self.main_window.status_bar.showMessage(
-                                            f"💨 SOPLADO: Omitiste ruta de {peso_max_arbitraje} fichas.")
-                                        if fi == fila and ci == col:
-                                            fue_soplada_por_peso = True
-                                self.main_window.actualizar_contadores_interfaz()
+                    if self.main_window.regla_soplado_automatico and comidas_realizadas < peso_max_arbitraje:
+                        self.main_window.resolver_soplado_inteligente(
+                            "HUMANO", piezas_max_pre, peso_max_arbitraje,
+                            orig_movido=(f_origen, c_origen), dest_movido=(fila, col)
+                        )
+
+                        if self.main_window.MyBoard[fila][col] == 0:
+                            fue_soplada_por_peso = True
 
                     # 2. EVALUAR CORONACIÓN: Se ejecuta sobre el estado final limpio de la matriz
+
                     if not fue_soplada_por_peso:
                         self.main_window.evaluar_coronacion(fila, col, valor_pieza)
-
                     self.main_window.pieza_seleccionada = None
                     self.main_window.movimientos_validos.clear()
                     self.update()
+                    self.main_window.registrar_progreso_tablas(hubo_captura=True, valor_pieza_movida=valor_pieza)
                     self.main_window.cambiar_turno("BOT")
                     return
 
             else:
                 # --- CASO: MOVIMIENTO SIMPLE REGULAR ---
                 self.main_window.status_bar.showMessage(f"Movimiento simple a ({fila}, {col})")
-
                 fue_soplada = False
-                if self.main_window.regla_soplado_automatico:
-                    # Si caminaste habiendo capturas abiertas en la Foto Inicial, es infracción
-                    if peso_max_arbitraje > 0:
-                        piezas_max_inf, _ = self.main_window.obtener_piezas_con_maxima_captura_global("HUMANO")
-                        if piezas_max_inf:
-                            # Extraemos el primer infractor de forma segura
-                            f_i, c_i = piezas_max_inf[0]
+                if self.main_window.regla_soplado_automatico and peso_max_arbitraje > 0:
+                    self.main_window.resolver_soplado_inteligente(
+                        "HUMANO", piezas_max_pre, peso_max_arbitraje,
+                        orig_movido=(f_origen, c_origen), dest_movido=(fila, col)
+                    )
 
-                            if f_i == f_origen and c_i == c_origen:
-                                self.main_window.MyBoard[fila][col] = 0
-                                self.main_window.status_bar.showMessage(
-                                    f"💨 ¡BOBA! Ficha soplada en ({fila}, {col}) por omitir su captura.")
-                                fue_soplada = True
-                            else:
-                                self.main_window.MyBoard[f_i][c_i] = 0
-                                self.main_window.status_bar.showMessage(
-                                    f"💨 ¡BOBA! Ficha soplada en ({f_i}, {c_i}) por distraído.")
-
-                            self.main_window.actualizar_contadores_interfaz()
-
+                    if self.main_window.MyBoard[fila][col] == 0:
+                        fue_soplada = True
                 if not fue_soplada:
                     self.main_window.evaluar_coronacion(fila, col, valor_pieza)
-
                 self.main_window.pieza_seleccionada = None
                 self.main_window.movimientos_validos.clear()
                 self.update()
+                self.main_window.registrar_progreso_tablas(hubo_captura=False, valor_pieza_movida=valor_pieza)
                 self.main_window.cambiar_turno("BOT")
                 return
 
@@ -264,6 +270,13 @@ class TableroDamas(QWidget):
                 painter.fillRect(x, y, 50, 50, color_fondo)
 
                 # 2. Resaltar movimientos válidos
+
+                # 2.5 Resaltar fichas infractoras del BOT cuando el Humano elige cuál soplar
+                if self.main_window.esperando_eleccion_soplado and (f, c) in self.main_window.candidatos_soplado_bot:
+                    painter.setBrush(QColor(255, 0, 128, 160))
+                    painter.setPen(QPen(QColor("#FF0080"), 3))
+                    painter.drawRect(x + 2, y + 2, 46, 46)
+
                 if (f, c) in self.main_window.movimientos_validos:
                     painter.setBrush(QColor(0, 255, 0, 120))
                     painter.setPen(Qt.PenStyle.NoPen)
@@ -346,6 +359,16 @@ class DamasGame(QMainWindow):
         self.en_penalizacion_parpadeo = False
         self.color_parpadeo_activo = True
         self.piezas_a_parpadear = []   # Lista de tuplas [(f1, c1), (f2, c2)]
+
+        # --- CONTROL DE EMPATES (TABLAS) Y SEMÁFORO DE TURNO ---
+        self.bot_esta_moviendo = False
+        self.contador_movimientos_tablas = 0  # Límite: 30 turnos sin captura ni avance de peón
+        self.historial_posiciones = {}        # Registro para Triple Repetición
+
+        # --- SOPLADO SELECTIVO POR EMPATE DE INFRACTORES ---
+        self.esperando_eleccion_soplado = False
+        self.candidatos_soplado_bot = []
+        self.datos_cierre_turno_bot = None  # Guarda (fd, cd, val_bot) mientras el humano elige
 
         self.init_board_setup()
         self.init_ui()
@@ -531,28 +554,99 @@ class DamasGame(QMainWindow):
         self.status_bar.showMessage("Tu turno (Fichas Blancas). Elige una pieza.")
 
     def cambiar_turno(self, nuevo_turno):
+        if not self.game_active:
+            return
+
+        # Verificar si la partida terminó por victoria, bloqueo o tablas antes de continuar
+        if self.verificar_condiciones_fin_partida(nuevo_turno):
+            self.chk_forzar.setEnabled(False)
+            self.chk_soplado.setEnabled(False)
+            self.chk_bot_forzar.setEnabled(False)
+            self.chk_bot_soplado.setEnabled(False)
+            return
+
         self.turno_actual = nuevo_turno
         if nuevo_turno == "BOT":
             self.status_bar.showMessage("El BOT Rojo está pensando...")
-
-            # BLOQUEO DE SEGURIDAD: Tú ya no puedes alterar los checkboxes del BOT ni los tuyos en su turno
             self.chk_forzar.setEnabled(False)
             self.chk_soplado.setEnabled(False)
             self.chk_bot_forzar.setEnabled(False)
             self.chk_bot_soplado.setEnabled(False)
 
-            # Inteligencia Artificial Evaluativa: El BOT decide sus checkboxes en tiempo real aquí
             self.analizar_y_calibrar_cerebro_bot()
 
-            QTimer.singleShot(600, self.ejecutar_turno_bot)
+            if not self.bot_esta_moviendo:
+                self.bot_esta_moviendo = True
+                QTimer.singleShot(600, self.ejecutar_turno_bot)
         else:
-            self.status_bar.showMessage("Tu turno (Fichas Blancas).")
-
-            # Al regresar a tu turno, recuperas el control de tus cajas, pero las del BOT quedan bloqueadas para ti
+            self.bot_esta_moviendo = False
+            self.status_bar.showMessage(f"Tu turno (Blancas). | Reloj Tablas: {self.contador_movimientos_tablas}/30")
             self.chk_forzar.setEnabled(True)
             self.chk_soplado.setEnabled(True)
             self.chk_bot_forzar.setEnabled(False)
             self.chk_bot_soplado.setEnabled(False)
+
+    def registrar_progreso_tablas(self, hubo_captura, valor_pieza_movida):
+        """
+        Reinicia el reloj de tablas si hubo captura o movió un peón (1 o 2).
+        Si solo se movió una Reina (3 o 4) sin comer, incrementa el contador.
+        """
+        if hubo_captura or valor_pieza_movida in (1, 2):
+            self.contador_movimientos_tablas = 0
+            self.historial_posiciones.clear()  # Una captura o avance cambia irreversiblemente el juego
+        else:
+            self.contador_movimientos_tablas += 1
+
+    def verificar_condiciones_fin_partida(self, turno_a_evaluar):
+        """
+        Árbitro de Cierre v2.8: Evalúa Victoria, Derrota por Bloqueo y Leyes de Tablas.
+        Devuelve True si la partida terminó, False si continúa.
+        """
+        # 1. Conteo de piezas vivas
+        vivas_bot = sum(1 for f in range(8) for c in range(8) if self.MyBoard[f][c] in (1, 3))
+        vivas_humano = sum(1 for f in range(8) for c in range(8) if self.MyBoard[f][c] in (2, 4))
+
+        if vivas_bot == 0:
+            self.game_active = False
+            self.status_bar.showMessage("🏆 ¡VICTORIA! Has eliminado todas las piezas del BOT.")
+            return True
+        if vivas_humano == 0:
+            self.game_active = False
+            self.status_bar.showMessage("💀 DERROTA. El BOT ha eliminado todas tus piezas.")
+            return True
+
+        # 2. Ley de Tablas por 30 movimientos de Reinas sin captura ni avance de peón
+        if self.contador_movimientos_tablas >= 30:
+            self.game_active = False
+            self.status_bar.showMessage("🤝 TABLAS (Empate): 30 movimientos sin capturas ni avance de peón.")
+            return True
+
+        # 3. Ley de Tablas por Triple Repetición de Posición
+        huella_tablero = (turno_a_evaluar, tuple(tuple(fila) for fila in self.MyBoard))
+        repeticiones = self.historial_posiciones.get(huella_tablero, 0) + 1
+        self.historial_posiciones[huella_tablero] = repeticiones
+
+        if repeticiones >= 3:
+            self.game_active = False
+            self.status_bar.showMessage("🤝 TABLAS (Empate): Posición repetida 3 veces.")
+            return True
+
+        # 4. Verificación de Bloqueo (Sin movimientos legales)
+        movs_actual = self.obtener_todos_los_movimientos(self.MyBoard, turno_a_evaluar)
+        if not movs_actual:
+            otro_bando = "BOT" if turno_a_evaluar == "HUMANO" else "HUMANO"
+            movs_otro = self.obtener_todos_los_movimientos(self.MyBoard, otro_bando)
+
+            self.game_active = False
+            if not movs_otro:
+                self.status_bar.showMessage("🤝 TABLAS (Empate): Bloqueo mutuo, ningún jugador puede mover.")
+            elif turno_a_evaluar == "HUMANO":
+                self.status_bar.showMessage("💀 DERROTA POR BLOQUEO: No tienes movimientos legales disponibles.")
+            else:
+                self.status_bar.showMessage("🏆 ¡VICTORIA POR BLOQUEO! El BOT no tiene movimientos.")
+            return True
+
+        return False
 
     def evaluar_coronacion(self, fila, col, bando):
         if bando == 2 and fila == 0:
@@ -797,9 +891,13 @@ class DamasGame(QMainWindow):
         return registro_piezas[max_bajas_globales], max_bajas_globales
 
     def ejecutar_turno_bot(self):
-        """v2.6: Blindaje atómico. La IA usa una dimensión paralela (deepcopy)."""
+        """v2.9: Blindaje atómico, Minimax L3, Tablas y Soplado Selectivo al BOT."""
         if not self.game_active or self.turno_actual != "BOT":
+            self.bot_esta_moviendo = False
             return
+
+        # 0. FOTO PRE-MOVIMIENTO DEL BOT PARA ARBITRAJE DE SOPLADO
+        piezas_max_bot, peso_max_bot = self.obtener_piezas_con_maxima_captura_global("BOT")
 
         # 1. TRABAJAR SOBRE UNA COPIA TOTALMENTE DESCONECTADA
         tablero_fantasma = self.obtener_clon_sagrado()
@@ -819,7 +917,7 @@ class DamasGame(QMainWindow):
                         fi, ci = f + df, c + dc
                         if tablero_fantasma[f][c] == 3:  # Reina
                             while 0 <= fi < 8 and 0 <= ci < 8 and tablero_fantasma[fi][ci] == 0:
-                                fi += df;
+                                fi += df
                                 ci += dc
                         # Solo es captura válida si la pieza intermedia es HUMANA
                         if 0 <= fi < 8 and 0 <= ci < 8 and tablero_fantasma[fi][ci] in (2, 4):
@@ -835,26 +933,37 @@ class DamasGame(QMainWindow):
 
         if self.nivel_dificultad_bot == 3:
             mejor_v = float('-inf')
-            # El Minimax ahora recibirá copias profundas en cada iteración
             opciones_m = self.obtener_todos_los_movimientos(tablero_fantasma, "BOT")
+            opciones_m.sort(key=lambda m: 0 if m[2] == "CAPTURA" else 1)
+
+            # Profundidad adaptativa: 3 en apertura/medio juego, 4 en finales rápidos
+            piezas_totales = sum(1 for f in range(8) for c in range(8) if tablero_fantasma[f][c] != 0)
+            profundidad_busqueda = 4 if piezas_totales <= 10 else 3
+
             for m in opciones_m:
                 clon_m = copy.deepcopy(tablero_fantasma)
                 self.ejecutar_movimiento_virtual(clon_m, m)
-                res = self.minimax(clon_m, 3, float('-inf'), float('inf'), False)
+                res = self.minimax(clon_m, profundidad_busqueda, float('-inf'), float('inf'), False)
+
+                # Penalizar posiciones ya visitadas si el BOT tiene ventaja (evita auto-empatar)
+                huella_sim = ("HUMANO", tuple(tuple(fila) for fila in clon_m))
+                if huella_sim in self.historial_posiciones and res > 0:
+                    res -= 3.5
+
                 if res > mejor_v:
                     mejor_v = res
-                    (o, d, t, i) = m  # i ya viene calculado de obtener_todos_los_movimientos v2.2
+                    (o, d, t, i) = m
                     decision = (o, d, t, i)
 
         if not decision:
             if capturas_legales:
                 o, d, i = random.choice(capturas_legales)
                 decision = (o, d, "CAPTURA", i)
-            elif pasos_legales:
+            elif pasos_legales and (not capturas_legales or not self.regla_bot_forzar):
                 o, d = random.choice(pasos_legales)
                 decision = (o, d, "SIMPLE", None)
 
-        # 3. EJECUCIÓN FÍSICA (Aquí es el único lugar donde tocamos MyBoard)
+        # 3. EJECUCIÓN FÍSICA (Único lugar donde tocamos MyBoard)
         if decision:
             (fo, co), (fd, cd), tipo, inter = decision
             val_bot = self.MyBoard[fo][co]
@@ -881,15 +990,31 @@ class DamasGame(QMainWindow):
             else:
                 self.MyBoard[fd][cd] = val_bot
 
+            # Registrar progreso para la regla de 30 movimientos de Tablas
+            self.registrar_progreso_tablas(hubo_captura=(tipo == "CAPTURA"), valor_pieza_movida=val_bot)
+
+            # --- AUDITORÍA DE SOPLADO AL BOT ---
+            comidas_bot = 1 if tipo == "CAPTURA" else 0
+            if self.regla_bot_soplado and peso_max_bot > comidas_bot:
+                self.datos_cierre_turno_bot = (fd, cd, val_bot)
+                pausado = self.resolver_soplado_inteligente(
+                    "BOT", piezas_max_bot, peso_max_bot, orig_movido=(fo, co), dest_movido=(fd, cd)
+                )
+                if pausado:
+                    return  # Pausa el cierre de turno hasta que hagas clic en la ficha a eliminar
+                self.datos_cierre_turno_bot = None
+
             self.finalizar_turno_bot(fd, cd, val_bot)
         else:
-            self.game_active = False
-            self.status_bar.showMessage("¡HAS GANADO! El BOT no tiene movimientos.")
+            # Si llegó aquí sin movimientos, liberamos el semáforo y el árbitro cierra la partida
+            self.bot_esta_moviendo = False
+            self.verificar_condiciones_fin_partida("BOT")
 
     def finalizar_turno_bot(self, f=None, c=None, valor=None):
-        """Ejecuta coronación, refresca tablero y cambia turno al humano."""
+        """Ejecuta coronación, libera el semáforo del BOT, refresca tablero y cambia turno al humano."""
         if f is not None and c is not None:
             self.evaluar_coronacion(f, c, valor)
+        self.bot_esta_moviendo = False
         self.tablero.update()
         self.cambiar_turno("HUMANO")
 
@@ -1069,6 +1194,15 @@ class DamasGame(QMainWindow):
         self.color_parpadeo_activo = True
         self.piezas_a_parpadear.clear()
 
+        # Resetear contadores de tablas y semáforo
+        self.bot_esta_moviendo = False
+        self.contador_movimientos_tablas = 0
+        self.historial_posiciones.clear()
+
+        self.esperando_eleccion_soplado = False
+        self.candidatos_soplado_bot.clear()
+        self.datos_cierre_turno_bot = None
+
         # 3. Vaciar y regenerar la matriz de juego 8x8 con la configuración reglamentaria
         self.MyBoard = [[0 for _ in range(8)] for _ in range(8)]
         self.init_board_setup()
@@ -1143,76 +1277,150 @@ class DamasGame(QMainWindow):
         self.status_bar.showMessage(f"🧠 Cerebro del BOT calibrado en modo: {nombres[nivel]}")
 
     def evaluar_tablero(self, tablero):
-        """Asigna un valor numérico al estado actual del tablero."""
-        puntuacion = 0
+        """v2.9: Evaluación posicional, control central, coronación e imán de caza en finales."""
+        puntuacion = 0.0
+        piezas_bot = []
+        piezas_humano = []
+
         for f in range(8):
             for c in range(8):
                 pieza = tablero[f][c]
-                if pieza == 1: puntuacion += 5   # Peón BOT
-                elif pieza == 3: puntuacion += 10 # Reina BOT
-                elif pieza == 2: puntuacion -= 5   # Peón Humano
-                elif pieza == 4: puntuacion -= 10 # Reina Humana
+                if pieza == 0:
+                    continue
+
+                if pieza in (1, 3):
+                    piezas_bot.append((f, c, pieza))
+                else:
+                    piezas_humano.append((f, c, pieza))
+
+                # --- PIEZAS DEL BOT (ROJAS - MAXIMIZAR) ---
+                if pieza == 1:  # Peón BOT (baja de 0 a 7)
+                    puntuacion += 5.0
+                    puntuacion += f * 0.45  # Incentiva avanzar hacia la coronación
+                    if 2 <= c <= 5 and 2 <= f <= 5:
+                        puntuacion += 0.6   # Control del centro del tablero
+                    if f == 0:
+                        puntuacion += 0.8   # Escudo defensivo en fila base (evita coronación rival)
+
+                elif pieza == 3:  # Reina BOT
+                    puntuacion += 15.0
+                    if 1 <= f <= 6 and 1 <= c <= 6:
+                        puntuacion += 1.0   # Reinas activas lejos de los bordes
+
+                # --- PIEZAS DEL HUMANO (BLANCAS - MINIMIZAR) ---
+                elif pieza == 2:  # Peón Humano (sube de 7 a 0)
+                    puntuacion -= 5.0
+                    puntuacion -= (7 - f) * 0.45
+                    if 2 <= c <= 5 and 2 <= f <= 5:
+                        puntuacion -= 0.6
+                    if f == 7:
+                        puntuacion -= 0.8
+
+                elif pieza == 4:  # Reina Humana
+                    puntuacion -= 15.0
+                    if 1 <= f <= 6 and 1 <= c <= 6:
+                        puntuacion -= 1.0
+
+        # --- MODULADOR DE AGRESIVIDAD E IMÁN DE CAZA ---
+        total_piezas = len(piezas_bot) + len(piezas_humano)
+
+        # 1. Si el BOT va ganando, premia reducir piezas (simplificar hacia la victoria)
+        if len(piezas_bot) > len(piezas_humano):
+            puntuacion += (12 - len(piezas_humano)) * 0.35
+
+        # 2. En finales cerrados (<= 6 piezas), si el BOT tiene ventaja, acorrala al rival
+        if total_piezas <= 6 and len(piezas_bot) >= len(piezas_humano) and piezas_humano:
+            for fb, cb, tipo_b in piezas_bot:
+                if tipo_b == 3:  # Las Reinas cazan activamente
+                    dist_min = min(abs(fb - fh) + abs(cb - ch) for fh, ch, _ in piezas_humano)
+                    puntuacion -= dist_min * 0.25  # Penaliza estar lejos del enemigo
+
         return puntuacion
 
     def minimax(self, tablero, profundidad, alfa, beta, es_maximizando):
         if profundidad == 0:
             return self.evaluar_tablero(tablero)
 
+        bando = "BOT" if es_maximizando else "HUMANO"
+        movs = self.obtener_todos_los_movimientos(tablero, bando)
+
+        # Si un bando se queda sin movimientos en la simulación, es derrota/victoria absoluta
+        if not movs:
+            return -1000 - profundidad if es_maximizando else 1000 + profundidad
+
+        # Ordenar capturas primero acelera drásticamente la poda Alfa-Beta
+        movs.sort(key=lambda m: 0 if m[2] == "CAPTURA" else 1)
+
         if es_maximizando:
             max_eval = float('-inf')
-            # IMPORTANTE: obtener_todos_los_movimientos debe leer el tablero que recibe
-            movs = self.obtener_todos_los_movimientos(tablero, "BOT")
             for m in movs:
-                clon_interno = [fil[:] for fil in tablero]  # Clonación en cada paso
+                clon_interno = [fil[:] for fil in tablero]
                 self.ejecutar_movimiento_virtual(clon_interno, m)
                 ev = self.minimax(clon_interno, profundidad - 1, alfa, beta, False)
                 max_eval = max(max_eval, ev)
                 alfa = max(alfa, ev)
-                if beta <= alfa: break
+                if beta <= alfa:
+                    break
             return max_eval
         else:
             min_eval = float('inf')
-            movs = self.obtener_todos_los_movimientos(tablero, "HUMANO")
             for m in movs:
                 clon_interno = [fil[:] for fil in tablero]
                 self.ejecutar_movimiento_virtual(clon_interno, m)
                 ev = self.minimax(clon_interno, profundidad - 1, alfa, beta, True)
                 min_eval = min(min_eval, ev)
                 beta = min(beta, ev)
-                if beta <= alfa: break
+                if beta <= alfa:
+                    break
             return min_eval
 
-    def obtener_todos_los_movimientos(self, tablero, bando):
-        """v2.2: Ahora incluye la coordenada de la pieza capturada en el paquete de datos."""
-        posibles = []
+    def obtener_todos_los_movimientos(self, tablero, bando, solo_capturas=False):
+        """v3.0: Separa capturas y pasos simples con soporte de consulta rápida de capturas."""
+        capturas = []
+        simples = []
         valores = (1, 3) if bando == "BOT" else (2, 4)
+
         for f in range(8):
             for c in range(8):
                 if tablero[f][c] in valores:
-                    # Buscamos capturas (Prioridad)
                     saltos = self.obtener_saltos_desde_tablero(f, c, tablero, None)
                     for s in saltos:
                         fd, cd = s
-                        # Calcular pieza intermedia EXACTA aquí mismo
                         df, dc = (1 if fd > f else -1), (1 if cd > c else -1)
                         fi, ci = f + df, c + dc
                         while 0 <= fi < 8 and 0 <= ci < 8 and tablero[fi][ci] == 0:
-                            fi += df;
+                            fi += df
                             ci += dc
+                        capturas.append(((f, c), s, "CAPTURA", (fi, ci)))
 
-                        # Guardamos (origen, destino, tipo, intermedia)
-                        posibles.append(((f, c), s, "CAPTURA", (fi, ci)))
-
-                    if not posibles:  # Solo si no hay capturas
+                    if not solo_capturas:
                         pasos = self.obtener_pasos_desde_tablero(f, c, tablero)
                         for p in pasos:
-                            posibles.append(((f, c), p, "SIMPLE", None))
-        return posibles
+                            simples.append(((f, c), p, "SIMPLE", None))
 
-    def ejecutar_movimiento_virtual(self, tablero_clon, mov):
-        """v2.2: Usa la pieza intermedia pre-calculada."""
+        if solo_capturas:
+            return capturas
+
+        if capturas:
+            return capturas + simples if (bando == "BOT" and not self.regla_bot_forzar) else capturas
+        return simples
+
+    def ejecutar_movimiento_virtual(self, tablero_clon, mov, bando="BOT"):
+        """v3.0: Ejecuta captura, coronación y castigo de soplado dentro de la simulación."""
         (f_o, c_o), (f_d, c_d), tipo, inter = mov
         pieza = tablero_clon[f_o][c_o]
+
+        # Verificar si había captura obligatoria antes de mover (para simular el soplado)
+        hubo_omision = False
+        if tipo == "SIMPLE":
+            capturas_previas = [
+                m for m in self.obtener_todos_los_movimientos(tablero_clon, bando, solo_capturas=True)
+            ]
+            if capturas_previas:
+                hubo_omision = True
+                # Identificar la pieza infractora (la primera con captura disponible)
+                f_inf, c_inf = capturas_previas[0][0]
+
         tablero_clon[f_d][c_d] = pieza
         tablero_clon[f_o][c_o] = 0
 
@@ -1220,6 +1428,21 @@ class DamasGame(QMainWindow):
             fi, ci = inter
             if 0 <= fi < 8 and 0 <= ci < 8:
                 tablero_clon[fi][ci] = 0
+
+        # Si omitió comer y el soplado está activo para ese bando, la IA asume que perderá la ficha
+        if hubo_omision:
+            soplado_activo = self.regla_bot_soplado if bando == "BOT" else self.regla_soplado_automatico
+            if soplado_activo:
+                if (f_inf, c_inf) == (f_o, c_o):
+                    tablero_clon[f_d][c_d] = 0  # Le soplan la que movió
+                else:
+                    tablero_clon[f_inf][c_inf] = 0  # Le soplan la que dejó de comer
+
+        # Coronación virtual (solo si la pieza sobrevivió al soplado)
+        if tablero_clon[f_d][c_d] == 1 and f_d == 7:
+            tablero_clon[f_d][c_d] = 3
+        elif tablero_clon[f_d][c_d] == 2 and f_d == 0:
+            tablero_clon[f_d][c_d] = 4
 
     def obtener_pasos_desde_tablero(self, fila, col, tablero):
         """v1.8: Devuelve una lista de destinos posibles para un paso simple (sin saltar)."""
@@ -1288,6 +1511,62 @@ class DamasGame(QMainWindow):
         """Crea una copia absoluta y desconectada de la matriz de juego."""
         return copy.deepcopy(self.MyBoard)
 
+    def resolver_soplado_inteligente(self, bando_infractor, piezas_infractoras, peso_omitido, orig_movido=None, dest_movido=None):
+        """
+        Resuelve el soplado por omisión:
+        - Si hay 1 infractora de peso máximo: la elimina automáticamente.
+        - Si hay empate (2+ infractoras con el mismo peso máximo):
+            * Contra el BOT: Pausa y permite al Humano elegir cuál eliminar.
+            * Contra el HUMANO: El BOT elige eliminar la ficha más peligrosa del Humano.
+        Devuelve True si pausó el juego esperando clic humano, False si ya resolvió.
+        """
+        if not piezas_infractoras:
+            return False
+
+        # Mapear si la ficha infractora fue precisamente la que se movió
+        candidatos_reales = []
+        for fi, ci in piezas_infractoras:
+            if orig_movido and dest_movido and (fi, ci) == orig_movido:
+                candidatos_reales.append(dest_movido)
+            else:
+                candidatos_reales.append((fi, ci))
+
+        # --- CASO A: EL INFRACTOR ES EL BOT ---
+        if bando_infractor == "BOT":
+            if len(candidatos_reales) == 1:
+                f_el, c_el = candidatos_reales[0]
+                if self.MyBoard[f_el][c_el] in (1, 3):
+                    self.MyBoard[f_el][c_el] = 0
+                    self.actualizar_contadores_interfaz()
+                    self.status_bar.showMessage(f"💨 ¡SOPLADO AL BOT! Ficha eliminada en ({f_el}, {c_el}) por omitir captura.")
+                return False
+            else:
+                # Empate de peso: el Humano elige cuál eliminar a conveniencia
+                self.esperando_eleccion_soplado = True
+                self.candidatos_soplado_bot = candidatos_reales
+                self.status_bar.showMessage(f"💨 ¡EMPATE DE SOPLADO ({peso_omitido} comidas)! Elige qué ficha del BOT eliminar.")
+                self.tablero.update()
+                return True
+
+        # --- CASO B: EL INFRACTOR ES EL HUMANO ---
+        else:
+            if len(candidatos_reales) == 1:
+                f_el, c_el = candidatos_reales[0]
+            else:
+                # El BOT evalúa qué ficha le conviene más soplarte (Reinas primero, luego peones más avanzados)
+                def peligro_ficha_humana(coord):
+                    fh, ch = coord
+                    val = self.MyBoard[fh][ch]
+                    peso_pieza = 100 if val == 4 else (50 + (7 - fh) * 5)
+                    return peso_pieza
+
+                f_el, c_el = max(candidatos_reales, key=peligro_ficha_humana)
+
+            if self.MyBoard[f_el][c_el] in (2, 4):
+                self.MyBoard[f_el][c_el] = 0
+                self.actualizar_contadores_interfaz()
+                self.status_bar.showMessage(f"💨 ¡BOBA! El BOT eligió soplarte la ficha en ({f_el}, {c_el}).")
+            return False
 
 if __name__ == '__main__':
     app = QApplication(sys.argv)
