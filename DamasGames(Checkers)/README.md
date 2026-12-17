@@ -1,67 +1,68 @@
-# 馃弫 Damas Game (Checkers) - IA Laboratory Engine v1.5
+# ?? Damas Game (Checkers) - IA Laboratory Engine v3.0
 
-Esta secci贸n del repositorio alberga el desarrollo de un motor interactivo avanzado para el juego de **Damas (Checkers)** en Python utilizando `PyQt6`. Dise帽ado bajo un enfoque de ingenier铆a de software estructurado, el proyecto ha evolucionado de un tablero interactivo base a un simulador que cumple de forma estricta con reglamentos de alta competencia internacional (Damas Internacionales / Espa帽olas), incorporando sistemas as铆ncronos de tiempo real y un oponente automatizado (BOT Rojo).
-
----
-
-## 馃殌 Hitos de Ingenier铆a y Reglas Consolidadas
-
-El motor gr谩fico y l贸gico de control se encuentra actualmente compilando al 100% de forma estable en PyCharm y gestiona las siguientes f铆sicas avanzadas:
-
-### 1. Sistema Gr谩fico Vectorial y Panel Anal铆tico (`v1.1 - v1.4`)
-* **Lienzo de 8x8 Estilizado:** Renderizado mediante `QPainter` con el patr贸n internacional de escaques crema (`#F0D9B5`) y marr贸n (`#B58863`) en un lienzo fijo de 400x400 p铆xeles.
-* **Fichas con Volumen:** Dibujo de c铆rculos vectoriales con trazos conc茅ntricos punteados para emular el relieve pl谩stico de las fichas de campeonato reales.
-* **Panel de M茅tricas en Tiempo Real:** Un m贸dulo lateral derecho gris oscuro (`#111`) de 175 p铆xeles que procesa din谩micamente la matriz matem谩tica para desplegar contadores exactos de bajas (`0 / 12`) tanto para el Humano (Verde) como para el BOT (Rojo).
-
-### 2. Rayos Vectoriales de la Reina Voladora (`v1.5`) [Punto 1]
-* Rompiendo la limitaci贸n del rango fijo de una casilla, las **Reinas (Valor 3 para rojas, 4 para blancas)** lanzan un rayo continuo en las 4 direcciones diagonales.
-* Permite desplazamientos libres a larga distancia (Acecho) y **capturas de largo alcance**, barriendo de forma din谩mica cualquier pieza enemiga intermedia cruzada en el vector.
-
-### 3. Capturas M煤ltiples Encadenadas en Zigzag (`v1.5`) [Punto 2]
-* **Bloqueo de Interfaz:** Tras ejecutar un salto, si la pieza cuenta con m谩s capturas viables, el motor no transfiere el turno. Congela la pantalla y obliga a la misma ficha a continuar el combo.
-* **Regla Estricta de No-Retorno:** El algoritmo bloquea el vector inverso de procedencia. La pieza puede girar a 90 grados para continuar la racha, pero jam谩s regresar por su propio camino ni comer la misma pieza dos veces.
-
-### 4. Coronaci贸n Pasiva Reglamentaria (`v1.5`)
-* Si un pe贸n blanco (2) toca la fila 0 (o uno rojo la fila 7) mediante un salto o movimiento, se corona de forma inmediata con una insignia de corona geom茅trica dorada brillante.
-* **Nacimiento Pasivo:** Para respetar el reglamento de la FMJD, la nueva Reina se congela el resto del turno actual y "nace pasiva", activando sus poderes diagonales de largo alcance hasta el pr贸ximo turno del jugador.
-
-### 5. Suite As铆ncrona de Penalizaci贸n por Omisi贸n ("Soplado") (`v1.5`) [Puntos 3, 5 y 6]
-* **Reloj de Oportunidad de 3 Segundos:** Al aterrizar una pieza en un combo viable, se activa un `QTimer` de 3s. El jugador debe encadenar el siguiente salto antes de que el reloj expire.
-* **Animaci贸n de Advertencia de 2 Segundos:** Si el tiempo se agota, la interfaz bloquea el rat贸n. La ficha infractora y las piezas enemigas que se salvaron de ser comidas parpadean as铆ncronamente en color naranja/rojo brillante cada 200ms para auditar visualmente el error.
-* **Soplado de la Ficha:** Al concluir la animaci贸n, la pieza del jugador es eliminada permanentemente de la matriz (`0`) y el turno pasa de forma caballerosa al BOT.
-
-### 6. Cerebro del BOT Rojo (IA Reactiva)
-* Gesti贸n automatizada de turnos mediante un `QTimer` as铆ncrono con un retraso natural de 600 milisegundos para simular el tiempo de pensamiento de un humano.
-* **Estrategia Greedy:** El bot escanea la matriz priorizando de forma obligatoria los saltos de captura para eliminar tus piezas blancas; si no existen, selecciona un movimiento regular t谩ctico hacia adelante.
+Esta sección del repositorio alberga el desarrollo de un motor interactivo avanzado para el juego de **Damas (Checkers)** en Python utilizando `PyQt6`. Dise?ado bajo un enfoque de ingeniería de software estructurado, el proyecto ha evolucionado de un tablero interactivo base a un simulador que cumple de forma estricta con reglamentos de alta competencia internacional (Damas Internacionales / Espa?olas), incorporando sistemas asíncronos de tiempo real, árbitro de reglas dinámicas y un motor de Inteligencia Artificial basado en **Minimax con Poda Alfa-Beta**.
 
 ---
 
-## 馃帹 Arquitectura del C贸digo (Sintaxis Blindada)
+## ?? Hitos de Ingeniería y Reglas Consolidadas
 
-Para evitar desbordamientos visuales y errores en los portapapeles de desarrollo, la sintaxis interna fue refactorizada a est谩ndares rigurosos de Python:
-* **Uso de Tuplas Expl铆citas:** Las sentencias de pertenencia l贸gica se migraron a estructuras como `if pieza in (2, 4):` (Humanos) y `if pieza in (1, 3):` (Bots), asegurando compatibilidad nativa en el compilador de PyCharm.
-* **Protecci贸n de Aproximaci贸n (Acecho):** Se redise帽贸 el escaneo inicial de `calcular_movimientos_validos_humano` para validar que si un jugador decide moverse de forma libre a una casilla vecina a un rival (acecho), el juego le ceda el turno limpiamente al BOT sin forzar capturas err贸neas ni castigar al usuario.
+El motor gráfico y lógico de control se encuentra actualmente compilando al 100% de forma estable en PyCharm y gestiona las siguientes físicas avanzadas:
+
+### 1. Sistema Gráfico Vectorial y Panel de Control (`v1.1 - v2.7`)
+* **Lienzo de 8x8 Estilizado:** Renderizado mediante `QPainter` en un lienzo fijo de 400x400 píxeles con resaltado dinámico de movimientos válidos (verde) y selección de penalizaciones tácticas (magenta/rosa).
+* **Panel de Métricas y Reglas Configurables:** Módulo lateral derecho (`#111`) de 175 píxeles que despliega contadores exactos de bajas (`0 / 12`), selector de **3 Niveles de Dificultad para la IA (`L1`, `L2`, `L3`)** y **4 checkboxes independientes** para activar/desactivar *Forzar Captura* y *Soplado / Boba* tanto para el Humano como para el BOT.
+
+### 2. Rayos Vectoriales de la Reina Voladora (`v1.5`)
+* Rompiendo la limitación del rango fijo de una casilla, las **Reinas (Valor 3 para rojas, 4 para blancas)** lanzan un rayo continuo en las 4 direcciones diagonales.
+* Permite desplazamientos libres a larga distancia (Acecho) y **capturas de largo alcance**, barriendo de forma dinámica cualquier pieza enemiga intermedia cruzada en el vector.
+
+### 3. Capturas Múltiples Encadenadas y Coronación Pasiva (`v1.5`)
+* **Bloqueo de Interfaz en Combos:** Tras ejecutar un salto, si la pieza cuenta con más capturas viables, el motor congela el cambio de turno y obliga a la misma ficha a continuar la cadena.
+* **Regla Estricta de No-Retorno:** Bloquea el vector inverso de procedencia para evitar regresar por el propio camino o capturar la misma pieza dos veces.
+* **Nacimiento Pasivo de Reina:** Al tocar la fila base rival (`0` para blancas, `7` para rojas), la ficha se corona con insignia dorada (`K`) y concluye el turno actual, activando su rango extendido en la siguiente jugada.
+
+### 4. Ley de Máxima Captura y Soplado Selectivo Simétrico (`v2.5 - v3.0`)
+* **Foto Pre-Movimiento (Arquitectura Inmutable):** Antes de alterar la matriz física, el motor toma un *snapshot* analítico para calcular el peso máximo global de captura disponible, eliminando falsos positivos.
+* **Reloj de Oportunidad y Castigo Asíncrono:** Si un combo queda inconcluso tras 3 segundos (`QTimer`), se detona una alerta visual de 2 segundos y se elimina la ficha infractora.
+* **Desempate Estratégico por Soplado:** Si un jugador omite comer, el árbitro elimina automáticamente la ficha que tenía el mayor peso de captura. Si **dos o más piezas infractoras empatan en peso máximo**:
+  * **Contra el BOT:** El juego se pausa, resalta en rosa (`#FF0080`) las fichas infractoras del BOT y **el Humano elige con un clic** cuál eliminarle a conveniencia.
+  * **Contra el Humano:** El BOT evalúa tácticamente las piezas infractoras del jugador y elimina la más peligrosa (priorizando Reinas o peones avanzados).
+
+### 5. Motor de Inteligencia Artificial Maestra (`v2.7 - v3.0`)
+* **Universo Fantasma (`copy.deepcopy`):** La IA simula jugadas en matrices completamente aisladas de la interfaz real, blindada con un **Semáforo de Turno (`bot_esta_moviendo`)** para evitar colisiones de `QTimer`.
+* **Minimax con Poda Alfa-Beta (Nivel 3):** Evaluador heurístico posicional que calcula:
+  * Ventaja material asimétrica (Peones vs. Reinas) y coronación virtual en el árbol de búsqueda.
+  * Control del centro del tablero, avance ofensivo y escudo en fila base.
+  * **Imán de Caza en Finales:** Cálculo de distancia Manhattan en finales cerrados para acorralar al rival.
+  * **Simulación de Soplado:** La IA predice dentro de su árbol mental la pérdida de fichas si decide omitir una captura obligatoria.
+  * **Calibración Psicológica Dinámica:** El BOT ajusta sus propias reglas tácticas en tiempo real según vaya ganando o en desventaja material.
+
+### 6. árbitro de Cierre y Leyes de Empate / Tablas (`v2.8 - v3.0`)
+* **Regla de los 30 Movimientos:** Declara **Tablas** automáticamente si transcurren 30 turnos consecutivos de Reinas sin capturas ni avances de peón (mostrando el reloj en la barra de estado).
+* **Triple Repetición:** Registra la huella de cada estado del tablero y declara empate si una misma posición se repite 3 veces.
+* **Bloqueo (Ahogado):** Detecta automáticamente la derrota por falta de movimientos legales o empate por bloqueo mutuo.
 
 ---
 
-## 馃搵 Requisitos y Ejecuci贸n
+## ?? Requisitos y Ejecución
 
-1. **Aseg煤rate de contar con la dependencia gr谩fica base instalada:**
+1. **Instala la dependencia gráfica base:**
    ```bash
    pip install PyQt6
    ```
 
 2. **Ejecuta el juego desde tu terminal o IDE (PyCharm):**
    ```bash
-   python DamasGame(Checkers).py
+   python "DamasGame(Checkers).py"
    ```
 
-3. **Operaci贸n b谩sica:**
-   * Haz clic izquierdo sobre una pieza blanca (o reina con corona). Las casillas destino v谩lidas se encender谩n en verde indicador transl煤cido.
-   * Si entras en estado de captura m煤ltiple, recuerda que tienes 3 segundos en el portapapeles para efectuar el siguiente salto antes de que tu pieza sea "soplada" por omisi贸n.
+3. **Operación básica:**
+   * Selecciona el nivel de dificultad del BOT (`L1`, `L2` o `L3`) y ajusta las reglas en el panel derecho antes de iniciar tu jugada.
+   * Haz clic sobre una pieza blanca para iluminar sus destinos válidos en verde.
+   * Si el BOT comete una infracción de captura múltiple con empate de fichas, haz clic directamente sobre la ficha del BOT resaltada en rosa para eliminarla.
 
 ---
 
-## 馃 Metodolog铆a de Co-Creaci贸n
+## ?? Metodología de Co-Creación
 
-Este software fue dise帽ado y refinado bajo una metodolog铆a rigurosa de **Pair Programming**. El autor actu贸 como director estrat茅gico del proyecto, probando el motor en tiempo real mediante partidas reales en caliente, detectando falsos positivos en los rayos de largo alcance de la reina y exigiendo un alto est谩ndar de experiencia de usuario (UX) para las animaciones de penalizaci贸n de tiempo. La IA oper贸 como copiloto t茅cnico encarg谩ndose de la modularizaci贸n del c贸digo en bloques compactos, el c谩lculo de barridos en matrices diagonales y el control de relojes concurrentes sin congelar los FPS de la interfaz principal.
+Este software fue dise?ado y refinado bajo una metodología rigurosa de **Pair Programming**. El autor actuó como director estratégico del proyecto, probando el motor en tiempo real mediante partidas en caliente, dise?ando escenarios tácticos límite y definiendo las reglas de arbitraje interactivo. La IA operó como copiloto técnico encargándose de la arquitectura inmutable con `deepcopy`, el árbol de búsqueda Minimax con poda Alfa-Beta y la sincronización de estados asíncronos en PyQt6.
