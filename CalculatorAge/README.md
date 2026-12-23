@@ -1,5 +1,8 @@
 # Calculator Advance Plus (Age Calculator)
 
+![Vista previa de Calculator Advance Plus](images/calculator-age-preview.png)
+
+
 Aplicación de escritorio para el cálculo exacto de edad cronológica a partir de la fecha de nacimiento y una fecha de referencia. Calcula el total de **días vividos**, **años cumplidos con días sobrantes**, **horas** y **minutos** transcurridos.
 
 ## Historia del Proyecto (Modernización Legacy)
