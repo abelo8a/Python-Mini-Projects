@@ -1,0 +1,446 @@
+object Form1: TForm1
+  Left = 58
+  Height = 826
+  Top = 57
+  Width = 1190
+  BorderIcons = [biSystemMenu, biMinimize]
+  BorderStyle = bsSingle
+  Caption = 'CALCULATOR ADVANCE PLUS Ver I.'
+  ClientHeight = 826
+  ClientWidth = 1190
+  Color = clBlack
+  DesignTimePPI = 120
+  Font.Color = clWindowText
+  Font.Height = -14
+  Font.Name = 'MS Sans Serif'
+  Menu = MainMenu1
+  LCLVersion = '4.8.0.0'
+  WindowState = wsMaximized
+  OnCreate = FormCreate
+  object gbPrincipal: TGroupBox
+    Left = 10
+    Height = 771
+    Top = 20
+    Width = 671
+    ClientHeight = 741
+    ClientWidth = 667
+    Color = clHighlight
+    Font.CharSet = ANSI_CHARSET
+    Font.Color = clWhite
+    Font.Height = -20
+    Font.Name = 'Verdana'
+    Font.Style = [fsBold]
+    ParentBackground = False
+    ParentColor = False
+    ParentFont = False
+    TabOrder = 0
+    object gbNacimiento: TGroupBox
+      Left = 40
+      Height = 201
+      Top = 50
+      Width = 591
+      Caption = 'FECHA DE NACIMIENTO'
+      ClientHeight = 171
+      ClientWidth = 587
+      Color = clHighlight
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWhite
+      Font.Height = -20
+      Font.Name = 'Verdana'
+      Font.Style = [fsBold]
+      ParentBackground = False
+      ParentColor = False
+      ParentFont = False
+      TabOrder = 0
+      object lblAnioNac: TLabel
+        Left = 80
+        Height = 25
+        Top = 50
+        Width = 57
+        Caption = 'AÑO.'
+        Font.CharSet = ANSI_CHARSET
+        Font.Color = clWhite
+        Font.Height = -20
+        Font.Name = 'Verdana'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object lblMesNac: TLabel
+        Left = 250
+        Height = 25
+        Top = 50
+        Width = 54
+        Caption = 'MES.'
+        Font.CharSet = ANSI_CHARSET
+        Font.Color = clWhite
+        Font.Height = -20
+        Font.Name = 'Verdana'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object lblDiaNac: TLabel
+        Left = 440
+        Height = 25
+        Top = 50
+        Width = 51
+        Caption = 'DIA.'
+        Font.CharSet = ANSI_CHARSET
+        Font.Color = clWhite
+        Font.Height = -20
+        Font.Name = 'Verdana'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object seAnioNac: TSpinEdit
+        Left = 70
+        Height = 33
+        Top = 90
+        Width = 84
+        Color = clTeal
+        Font.CharSet = ANSI_CHARSET
+        Font.Color = clWhite
+        Font.Height = -20
+        Font.Name = 'Verdana'
+        MaxValue = 9999
+        ParentFont = False
+        TabOrder = 0
+        OnExit = seAnioNacExit
+      end
+      object cbMesNac: TComboBox
+        Left = 200
+        Height = 33
+        Top = 90
+        Width = 181
+        Color = clTeal
+        Font.CharSet = ANSI_CHARSET
+        Font.Color = clWhite
+        Font.Height = -20
+        Font.Name = 'Verdana'
+        ItemHeight = 25
+        Items.Strings = (
+          'ENERO'
+          'FEBRERO'
+          'MARZO'
+          'ABRIL'
+          'MAYO'
+          'JUNIO'
+          'JULIO'
+          'AGOSTO'
+          'SEPTIEMBRE'
+          'OCTUBRE'
+          'NOVIEMBRE'
+          'DICIEMBRE'
+        )
+        ParentFont = False
+        TabOrder = 1
+        OnExit = cbMesNacExit
+      end
+      object cbDiaNac: TComboBox
+        Left = 420
+        Height = 33
+        Top = 89
+        Width = 91
+        Color = clTeal
+        Font.CharSet = ANSI_CHARSET
+        Font.Color = clWhite
+        Font.Height = -20
+        Font.Name = 'Verdana'
+        ItemHeight = 25
+        ParentFont = False
+        TabOrder = 2
+      end
+    end
+    object gbActual: TGroupBox
+      Left = 40
+      Height = 201
+      Top = 300
+      Width = 591
+      Caption = 'FECHA ACTUAL'
+      ClientHeight = 171
+      ClientWidth = 587
+      Color = clHighlight
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWhite
+      Font.Height = -20
+      Font.Name = 'Verdana'
+      Font.Style = [fsBold]
+      ParentBackground = False
+      ParentColor = False
+      ParentFont = False
+      TabOrder = 1
+      object lblAnioAct: TLabel
+        Left = 80
+        Height = 25
+        Top = 50
+        Width = 57
+        Caption = 'AÑO.'
+        Font.CharSet = ANSI_CHARSET
+        Font.Color = clWhite
+        Font.Height = -20
+        Font.Name = 'Verdana'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object lblMesAct: TLabel
+        Left = 250
+        Height = 25
+        Top = 50
+        Width = 54
+        Caption = 'MES.'
+        Font.CharSet = ANSI_CHARSET
+        Font.Color = clWhite
+        Font.Height = -20
+        Font.Name = 'Verdana'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object lblDiaAct: TLabel
+        Left = 440
+        Height = 25
+        Top = 50
+        Width = 51
+        Caption = 'DIA.'
+        Font.CharSet = ANSI_CHARSET
+        Font.Color = clWhite
+        Font.Height = -20
+        Font.Name = 'Verdana'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object seAnioAct: TSpinEdit
+        Left = 70
+        Height = 33
+        Top = 90
+        Width = 84
+        Color = clTeal
+        Font.CharSet = ANSI_CHARSET
+        Font.Color = clWhite
+        Font.Height = -20
+        Font.Name = 'Verdana'
+        MaxValue = 9999
+        ParentFont = False
+        TabOrder = 0
+        OnExit = seAnioActExit
+      end
+      object cbMesAct: TComboBox
+        Left = 200
+        Height = 33
+        Top = 90
+        Width = 181
+        Color = clTeal
+        Font.CharSet = ANSI_CHARSET
+        Font.Color = clWhite
+        Font.Height = -20
+        Font.Name = 'Verdana'
+        ItemHeight = 25
+        Items.Strings = (
+          'ENERO'
+          'FEBRERO'
+          'MARZO'
+          'ABRIL'
+          'MAYO'
+          'JUNIO'
+          'JULIO'
+          'AGOSTO'
+          'SEPTIEMBRE'
+          'OCTUBRE'
+          'NOVIEMBRE'
+          'DICIEMBRE'
+        )
+        ParentFont = False
+        TabOrder = 1
+        OnExit = cbMesActExit
+      end
+      object cbDiaAct: TComboBox
+        Left = 420
+        Height = 33
+        Top = 90
+        Width = 91
+        Color = clTeal
+        Font.CharSet = ANSI_CHARSET
+        Font.Color = clWhite
+        Font.Height = -20
+        Font.Name = 'Verdana'
+        ItemHeight = 25
+        ParentFont = False
+        TabOrder = 2
+      end
+    end
+    object gbBotones: TGroupBox
+      Left = 40
+      Height = 151
+      Top = 560
+      Width = 591
+      ClientHeight = 121
+      ClientWidth = 587
+      Color = clHighlight
+      ParentBackground = False
+      ParentColor = False
+      TabOrder = 2
+      object btnCalcular: TButton
+        Left = 40
+        Height = 51
+        Top = 60
+        Width = 141
+        Caption = 'CALCULAR'
+        Font.Color = clWhite
+        Font.Height = -20
+        Font.Name = 'MS Sans Serif'
+        Font.Style = [fsBold]
+        ParentFont = False
+        TabOrder = 0
+        OnClick = btnCalcularClick
+      end
+      object btnNuevo: TButton
+        Left = 220
+        Height = 51
+        Top = 60
+        Width = 141
+        Caption = 'NUEVO'
+        Font.Color = clWhite
+        Font.Height = -20
+        Font.Name = 'MS Sans Serif'
+        Font.Style = [fsBold]
+        ParentFont = False
+        TabOrder = 1
+        OnClick = btnNuevoClick
+      end
+      object btnSalir: TButton
+        Left = 400
+        Height = 51
+        Top = 60
+        Width = 141
+        Caption = 'SALIR'
+        Font.Color = clWhite
+        Font.Height = -20
+        Font.Name = 'MS Sans Serif'
+        Font.Style = [fsBold]
+        ParentFont = False
+        TabOrder = 2
+        OnClick = btnSalirClick
+      end
+    end
+  end
+  object gbResultados: TGroupBox
+    Left = 740
+    Height = 771
+    Top = 20
+    Width = 501
+    Caption = 'RESULTADOS '
+    ClientHeight = 741
+    ClientWidth = 497
+    Color = clHighlight
+    Font.Color = clWhite
+    Font.Height = -20
+    Font.Name = 'MS Sans Serif'
+    Font.Style = [fsBold]
+    ParentBackground = False
+    ParentColor = False
+    ParentFont = False
+    TabOrder = 1
+    object lblDiasVividos: TLabel
+      Left = 40
+      Height = 25
+      Top = 60
+      Width = 74
+      Caption = 'Label1'
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWhite
+      Font.Height = -20
+      Font.Name = 'Verdana'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Visible = False
+    end
+    object lblEdadDesglosada: TLabel
+      Left = 40
+      Height = 25
+      Top = 140
+      Width = 74
+      Caption = 'Label2'
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWhite
+      Font.Height = -20
+      Font.Name = 'Verdana'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Visible = False
+    end
+    object lblHoras: TLabel
+      Left = 40
+      Height = 25
+      Top = 220
+      Width = 74
+      Caption = 'Label5'
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWhite
+      Font.Height = -20
+      Font.Name = 'Verdana'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Visible = False
+    end
+    object lblMinutos: TLabel
+      Left = 40
+      Height = 25
+      Top = 300
+      Width = 74
+      Caption = 'Label6'
+      Font.CharSet = ANSI_CHARSET
+      Font.Color = clWhite
+      Font.Height = -20
+      Font.Name = 'Verdana'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Visible = False
+    end
+  end
+  object sbEstado: TStatusBar
+    Left = 0
+    Height = 29
+    Top = 797
+    Width = 1190
+    Color = clBlack
+    Font.Color = clWhite
+    Font.Height = -20
+    Font.Name = 'MS Sans Serif'
+    Font.Style = [fsBold]
+    Panels = <>
+    ParentColor = False
+    ParentFont = False
+    object lblFechaActual: TLabel
+      Left = 1181
+      Height = 29
+      Top = 0
+      Width = 9
+      Align = alRight
+      Alignment = taRightJustify
+      Caption = '-'
+      ParentBidiMode = False
+      Transparent = False
+    end
+  end
+  object MainMenu1: TMainMenu
+    Left = 690
+    Top = 30
+    object Archivo1: TMenuItem
+      Caption = 'Archivo'
+      object NuevoCalculo1: TMenuItem
+        Caption = 'Nuevo Calculo'
+        ShortCut = 16462
+        OnClick = NuevoCalculo1Click
+      end
+      object N1: TMenuItem
+        Caption = '-'
+      end
+      object Salir1: TMenuItem
+        Caption = 'Salir'
+        ShortCut = 32883
+        OnClick = Salir1Click
+      end
+    end
+    object Acercade1: TMenuItem
+      Caption = 'Acerca de...'
+    end
+  end
+end
