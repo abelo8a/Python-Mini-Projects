@@ -1,9 +1,15 @@
-from datetime import datetime
+import calendar
+from datetime import date, datetime
 import tkinter as tk
 from tkinter import messagebox, ttk
 
 
-class CalculatorAgeApp:
+class CalculatorAdvanceApp:
+    MESES = (
+        "ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO",
+        "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"
+    )
+
     def __init__(self, root: tk.Tk):
         self.root = root
         self.root.title("CALCULATOR ADVANCE PLUS Ver I.")
@@ -14,31 +20,17 @@ class CalculatorAgeApp:
         except tk.TclError:
             self.root.geometry("1024x700")
 
-        # Variables globales del algoritmo original
-        self.c = 0
-        self.c2 = 0
-        self.res = 0
-        self.sum = 0
-        self.sum2 = 0
-        self.sum3 = 0
-        self.an = 0
-        self.aa = 0
-        self.cy = 0
-        self.sdias = 0
-        self.tot = 0
-        self.hr = 0
-        self.min = 0
-
-        # Colores equivalentes a Delphi
+        # Paleta de colores original
         self.bg_blue = "#0078D7"
         self.bg_teal = "#008080"
         self.fg_white = "white"
 
-        self.meses = [
-            "ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO",
-            "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"
-        ]
+        self._configurar_estilos()
+        self._crear_menu()
+        self._crear_interfaz()
+        self._inicializar_valores()
 
+    def _configurar_estilos(self):
         self.style = ttk.Style()
         self.style.theme_use("clam")
         self.style.configure(
@@ -50,10 +42,6 @@ class CalculatorAgeApp:
             selectbackground=self.bg_teal,
             selectforeground=self.fg_white,
         )
-
-        self._crear_menu()
-        self._crear_interfaz()
-        self.form_create()
 
     def _crear_menu(self):
         self.main_menu = tk.Menu(self.root)
@@ -118,30 +106,38 @@ class CalculatorAgeApp:
             buttonbackground=self.bg_teal,
             font=("Verdana", 12),
             width=6,
-            command=self.se_anio_nac_exit,
+            command=lambda: self._actualizar_dias(
+                self.cb_mes_nac, self.se_anio_nac, self.cb_dia_nac
+            ),
         )
         self.se_anio_nac.place(x=52, y=60)
-        self.se_anio_nac.bind("<FocusOut>", lambda e: self.se_anio_nac_exit())
+        self.se_anio_nac.bind(
+            "<FocusOut>",
+            lambda e: self._actualizar_dias(self.cb_mes_nac, self.se_anio_nac, self.cb_dia_nac),
+        )
 
         self.cb_mes_nac = ttk.Combobox(
             self.gb_nacimiento,
-            values=self.meses,
+            values=self.MESES,
             style="Teal.TCombobox",
             font=("Verdana", 12),
             width=12,
+            state="readonly",
         )
         self.cb_mes_nac.place(x=156, y=60)
-        self.cb_mes_nac.bind("<<ComboboxSelected>>", lambda e: self.cb_mes_nac_exit())
-        self.cb_mes_nac.bind("<FocusOut>", lambda e: self.cb_mes_nac_exit())
+        self.cb_mes_nac.bind(
+            "<<ComboboxSelected>>",
+            lambda e: self._actualizar_dias(self.cb_mes_nac, self.se_anio_nac, self.cb_dia_nac),
+        )
 
         self.cb_dia_nac = ttk.Combobox(
             self.gb_nacimiento,
             style="Teal.TCombobox",
             font=("Verdana", 12),
             width=5,
+            state="readonly",
         )
         self.cb_dia_nac.place(x=332, y=60)
-
         # --- FECHA ACTUAL (gbActual) ---
         self.gb_actual = tk.LabelFrame(
             self.gb_principal,
@@ -180,27 +176,36 @@ class CalculatorAgeApp:
             buttonbackground=self.bg_teal,
             font=("Verdana", 12),
             width=6,
-            command=self.se_anio_act_exit,
+            command=lambda: self._actualizar_dias(
+                self.cb_mes_act, self.se_anio_act, self.cb_dia_act
+            ),
         )
         self.se_anio_act.place(x=52, y=60)
-        self.se_anio_act.bind("<FocusOut>", lambda e: self.se_anio_act_exit())
+        self.se_anio_act.bind(
+            "<FocusOut>",
+            lambda e: self._actualizar_dias(self.cb_mes_act, self.se_anio_act, self.cb_dia_act),
+        )
 
         self.cb_mes_act = ttk.Combobox(
             self.gb_actual,
-            values=self.meses,
+            values=self.MESES,
             style="Teal.TCombobox",
             font=("Verdana", 12),
             width=12,
+            state="readonly",
         )
         self.cb_mes_act.place(x=156, y=60)
-        self.cb_mes_act.bind("<<ComboboxSelected>>", lambda e: self.cb_mes_act_exit())
-        self.cb_mes_act.bind("<FocusOut>", lambda e: self.cb_mes_act_exit())
+        self.cb_mes_act.bind(
+            "<<ComboboxSelected>>",
+            lambda e: self._actualizar_dias(self.cb_mes_act, self.se_anio_act, self.cb_dia_act),
+        )
 
         self.cb_dia_act = ttk.Combobox(
             self.gb_actual,
             style="Teal.TCombobox",
             font=("Verdana", 12),
             width=5,
+            state="readonly",
         )
         self.cb_dia_act.place(x=332, y=60)
 
@@ -218,7 +223,7 @@ class CalculatorAgeApp:
             font=("MS Sans Serif", 11, "bold"),
             width=11,
             height=2,
-            command=self.btn_calcular_click,
+            command=self.calcular,
         )
         self.btn_calcular.place(x=28, y=35)
 
@@ -230,7 +235,7 @@ class CalculatorAgeApp:
             font=("MS Sans Serif", 11, "bold"),
             width=11,
             height=2,
-            command=self.btn_nuevo_click,
+            command=self.nuevo_calculo,
         )
         self.btn_nuevo.place(x=172, y=35)
 
@@ -277,7 +282,7 @@ class CalculatorAgeApp:
             font=("Verdana", 12, "bold")
         )
 
-        # --- BARRA DE ESTADO INFERIOR (sbEstado y lblFechaActual) ---
+        # --- BARRA DE ESTADO (sbEstado y lblFechaActual) ---
         self.sb_estado = tk.Frame(self.root, bg="black", height=25)
         self.sb_estado.pack(side="bottom", fill="x")
 
@@ -289,162 +294,114 @@ class CalculatorAgeApp:
             font=("MS Sans Serif", 11, "bold"),
         )
         self.lbl_fecha_actual.pack(side="right", padx=10)
-
     def _actualizar_dias(self, cb_mes: ttk.Combobox, se_anio: tk.Spinbox, cb_dia: ttk.Combobox):
-        mes = cb_mes.get()
-        if mes == "":
+        mes_texto = cb_mes.get()
+        if mes_texto not in self.MESES:
             return
 
-        if mes in ["ENERO", "MARZO", "MAYO", "JULIO", "AGOSTO", "OCTUBRE", "DICIEMBRE"]:
-            max_dias = 31
-        elif mes in ["ABRIL", "JUNIO", "SEPTIEMBRE", "NOVIEMBRE"]:
-            max_dias = 30
-        elif mes == "FEBRERO":
-            try:
-                bisiesto = int(se_anio.get()) % 4
-            except ValueError:
-                bisiesto = 1
-            max_dias = 29 if bisiesto == 0 else 28
-        else:
-            return
+        mes_num = self.MESES.index(mes_texto) + 1
+        try:
+            anio = int(se_anio.get())
+        except ValueError:
+            anio = 2000
 
-        cb_dia["values"] = [str(i) for i in range(1, max_dias + 1)]
+        _, max_dias = calendar.monthrange(anio, mes_num)
+        cb_dia["values"] = [str(d) for d in range(1, max_dias + 1)]
 
-    def form_create(self):
+        # Ajustar el día seleccionado si excede los días del nuevo mes (ej. 31 -> 28 en febrero)
+        if cb_dia.get() and int(cb_dia.get()) > max_dias:
+            cb_dia.set(str(max_dias))
+
+    def _inicializar_valores(self):
+        hoy = datetime.now()
         self.var_anio_nac.set("1983")
-        present = datetime.now()
-        year = present.year
-        month = present.month
-        day = present.day
+        self.var_anio_act.set(str(hoy.year))
 
-        self.var_anio_act.set(str(year))
-        mes_nombre = self.meses[month - 1]
-        self.cb_mes_act.set(mes_nombre)
-        self.lbl_fecha_actual.config(text=f"{day} DE {mes_nombre} DEL {year}")
+        mes_actual_nombre = self.MESES[hoy.month - 1]
+        self.cb_mes_act.set(mes_actual_nombre)
+        self.lbl_fecha_actual.config(
+            text=f"{hoy.day} DE {mes_actual_nombre} DEL {hoy.year}"
+        )
 
         self.cb_mes_nac.set("JULIO")
         self._actualizar_dias(self.cb_mes_nac, self.se_anio_nac, self.cb_dia_nac)
         self._actualizar_dias(self.cb_mes_act, self.se_anio_act, self.cb_dia_act)
-        self.cb_dia_act.set(str(day))
+        self.cb_dia_act.set(str(hoy.day))
 
-    def cb_mes_nac_exit(self):
-        self._actualizar_dias(self.cb_mes_nac, self.se_anio_nac, self.cb_dia_nac)
+    def _obtener_fecha(self, se_anio: tk.Spinbox, cb_mes: ttk.Combobox, cb_dia: ttk.Combobox) -> date:
+        anio = int(se_anio.get())
+        mes = self.MESES.index(cb_mes.get()) + 1
+        dia = int(cb_dia.get())
+        return date(anio, mes, dia)
 
-    def se_anio_nac_exit(self):
-        self._actualizar_dias(self.cb_mes_nac, self.se_anio_nac, self.cb_dia_nac)
-
-    def cb_mes_act_exit(self):
-        self._actualizar_dias(self.cb_mes_act, self.se_anio_act, self.cb_dia_act)
-
-    def se_anio_act_exit(self):
-        self._actualizar_dias(self.cb_mes_act, self.se_anio_act, self.cb_dia_act)
-
-    def btn_calcular_click(self):
-        dias_acum_normal = (0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
-        dias_acum_bisiesto = (0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335)
-        dias_mes_normal = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
-        dias_mes_bisiesto = (31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
-
-        self.res = 0
-        self.sum = 0
-        self.sum2 = 0
-        self.sum3 = 0
-        self.cy = 0
-        self.sdias = 0
-        self.tot = 0
-
+    def calcular(self):
         try:
-            anio_nac = int(self.se_anio_nac.get())
-            anio_act = int(self.se_anio_act.get())
-            dia_nac = int(self.cb_dia_nac.get())
-            dia_act = int(self.cb_dia_act.get())
-            idx_mes_nac = self.meses.index(self.cb_mes_nac.get())
-            idx_mes_act = self.meses.index(self.cb_mes_act.get())
+            fecha_nac = self._obtener_fecha(self.se_anio_nac, self.cb_mes_nac, self.cb_dia_nac)
+            fecha_act = self._obtener_fecha(self.se_anio_act, self.cb_mes_act, self.cb_dia_act)
         except ValueError:
-            messagebox.showwarning("Datos incompletos", "Por favor selecciona año, mes y día válidos.")
+            messagebox.showwarning(
+                "Datos incompletos", "Por favor selecciona año, mes y día válidos."
+            )
             return
 
-        if anio_nac == anio_act:
-            self.c = anio_nac % 4
-            self.res = dia_act - dia_nac
-            if self.c == 0:
-                self.sum2 = (dias_acum_bisiesto[idx_mes_act] - dias_acum_bisiesto[idx_mes_nac]) + self.res
-            else:
-                self.sum2 = (dias_acum_normal[idx_mes_act] - dias_acum_normal[idx_mes_nac]) + self.res
+        if fecha_act < fecha_nac:
+            messagebox.showerror(
+                "Rango inválido", "La fecha actual no puede ser anterior a la fecha de nacimiento."
+            )
+            return
 
-            self.tot = self.sum2
-            self.lbl_dias_vividos.config(text=f"Dias Vividos: {self.tot}")
+        # Cálculo exacto de días, horas y minutos usando datetime
+        dias_vividos = (fecha_act - fecha_nac).days
+        horas = dias_vividos * 24
+        minutos = horas * 60
 
-            if (self.c == 0 and self.sum2 == 366) or (self.c != 0 and self.sum2 == 365):
-                self.lbl_edad_desglosada.config(text="Exactamente 1 Año")
-            else:
-                self.lbl_edad_desglosada.config(text=f"0 Años con {self.sum2} Dias")
+        # Cálculo exacto de años cumplidos y días transcurridos desde el último cumpleaños
+        anios = fecha_act.year - fecha_nac.year
+        try:
+            ultimo_cumple = fecha_nac.replace(year=fecha_act.year)
+        except ValueError:
+            # Manejo de nacidos el 29 de febrero en año actual no bisiesto
+            ultimo_cumple = date(fecha_act.year, 2, 28)
 
-            self.hr = self.sum2 * 24
-            self.min = self.hr * 60
+        if ultimo_cumple > fecha_act:
+            anios -= 1
+            try:
+                ultimo_cumple = fecha_nac.replace(year=fecha_act.year - 1)
+            except ValueError:
+                ultimo_cumple = date(fecha_act.year - 1, 2, 28)
+
+        dias_sobrantes = (fecha_act - ultimo_cumple).days
+
+        # Mostrar resultados con formato de miles para mejor lectura
+        self.lbl_dias_vividos.config(text=f"Dias Vividos: {dias_vividos:,}")
+        if anios == 1 and dias_sobrantes == 0:
+            self.lbl_edad_desglosada.config(text="Exactamente 1 Año")
         else:
-            self.c = anio_nac % 4
-            if self.c == 0:
-                self.sum = (dias_mes_bisiesto[idx_mes_nac] - dia_nac) + (
-                    366 - dias_acum_bisiesto[idx_mes_nac] - dias_mes_bisiesto[idx_mes_nac]
-                )
-                self.sum2 = dias_acum_bisiesto[idx_mes_act] + dia_act
-            else:
-                self.sum = (dias_mes_normal[idx_mes_nac] - dia_nac) + (
-                    365 - dias_acum_normal[idx_mes_nac] - dias_mes_normal[idx_mes_nac]
-                )
-                self.sum2 = dias_acum_normal[idx_mes_act] + dia_act
+            self.lbl_edad_desglosada.config(text=f"{anios} Años con {dias_sobrantes} Dias")
 
-            self.an = anio_nac + 1
-            self.aa = anio_act - 1
-            while self.an <= self.aa:
-                self.cy += 1
-                if (self.an % 4) == 0:
-                    self.sum3 += 366
-                else:
-                    self.sum3 += 365
-                self.an += 1
-
-            self.tot = self.sum + self.sum2 + self.sum3
-            self.sdias = self.sum + self.sum2
-            self.c = self.sdias % 365
-            self.c2 = self.sdias // 365
-            self.cy = self.cy + self.c2
-
-            self.lbl_dias_vividos.config(text=f"Dias Vividos: {self.tot}")
-            self.lbl_edad_desglosada.config(text=f"{self.cy} Años con {self.c} Dias")
-            self.hr = self.tot * 24
-            self.min = self.hr * 60
-
-        self.lbl_horas.config(text=f"Horas: {self.hr}")
-        self.lbl_minutos.config(text=f"Minutos: {self.min}")
+        self.lbl_horas.config(text=f"Horas: {horas:,}")
+        self.lbl_minutos.config(text=f"Minutos: {minutos:,}")
 
         self.lbl_dias_vividos.place(x=32, y=35)
         self.lbl_edad_desglosada.place(x=32, y=100)
         self.lbl_horas.place(x=32, y=165)
         self.lbl_minutos.place(x=32, y=230)
 
-    def btn_nuevo_click(self):
-        self.res = 0
-        self.sum = 0
-        self.sum2 = 0
-        self.sum3 = 0
-        self.cy = 0
-        self.sdias = 0
-        self.tot = 0
-        self.se_anio_nac.focus_set()
-        self.lbl_dias_vividos.place_forget()
-        self.lbl_edad_desglosada.place_forget()
-        self.lbl_horas.place_forget()
-        self.lbl_minutos.place_forget()
-
     def nuevo_calculo(self):
-        self.btn_nuevo_click()
+        self.se_anio_nac.focus_set()
+        for lbl in (
+            self.lbl_dias_vividos,
+            self.lbl_edad_desglosada,
+            self.lbl_horas,
+            self.lbl_minutos,
+        ):
+            lbl.place_forget()
 
     def acerca_de(self):
         messagebox.showinfo(
             "Acerca de...",
-            "CALCULATOR ADVANCE PLUS Ver I.\nMigrado de Borland Delphi a Python.",
+            "CALCULATOR ADVANCE PLUS Ver I.\n"
+            "Migrado y optimizado de Borland Delphi a Python.",
         )
 
     def salir(self):
@@ -453,5 +410,5 @@ class CalculatorAgeApp:
 
 if __name__ == "__main__":
     root = tk.Tk()
-    app = CalculatorAgeApp(root)
+    app = CalculatorAdvanceApp(root)
     root.mainloop()
