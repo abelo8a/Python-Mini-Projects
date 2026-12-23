@@ -213,48 +213,48 @@ class TableroDamas(QWidget):
                     return
                 else:
                     # --- LA CADENA DE SALTOS TERMIN車 DEFINITIVAMENTE ---
-                    fue_soplada_por_peso = False
                     comidas_realizadas = 1
-
-                    if self.main_window.regla_soplado_automatico and comidas_realizadas < peso_max_arbitraje:
-                        self.main_window.resolver_soplado_inteligente(
-                            "HUMANO", piezas_max_pre, peso_max_arbitraje,
-                            orig_movido=(f_origen, c_origen), dest_movido=(fila, col)
-                        )
-
-                        if self.main_window.MyBoard[fila][col] == 0:
-                            fue_soplada_por_peso = True
-
-                    # 2. EVALUAR CORONACI車N: Se ejecuta sobre el estado final limpio de la matriz
-
-                    if not fue_soplada_por_peso:
-                        self.main_window.evaluar_coronacion(fila, col, valor_pieza)
                     self.main_window.pieza_seleccionada = None
                     self.main_window.movimientos_validos.clear()
-                    self.update()
                     self.main_window.registrar_progreso_tablas(hubo_captura=True, valor_pieza_movida=valor_pieza)
+
+                    if self.main_window.regla_soplado_automatico and comidas_realizadas < peso_max_arbitraje:
+                        pausado = self.main_window.resolver_soplado_inteligente(
+                            "HUMANO", piezas_max_pre, peso_max_arbitraje,
+                            orig_movido=(f_origen, c_origen), dest_movido=(fila, col),
+                            datos_coronacion=(fila, col, valor_pieza)
+                        )
+                        if pausado:
+                            return
+
+                    self.main_window.evaluar_coronacion(fila, col, valor_pieza)
+                    self.update()
                     self.main_window.cambiar_turno("BOT")
                     return
 
+
             else:
+
                 # --- CASO: MOVIMIENTO SIMPLE REGULAR ---
                 self.main_window.status_bar.showMessage(f"Movimiento simple a ({fila}, {col})")
-                fue_soplada = False
-                if self.main_window.regla_soplado_automatico and peso_max_arbitraje > 0:
-                    self.main_window.resolver_soplado_inteligente(
-                        "HUMANO", piezas_max_pre, peso_max_arbitraje,
-                        orig_movido=(f_origen, c_origen), dest_movido=(fila, col)
-                    )
-
-                    if self.main_window.MyBoard[fila][col] == 0:
-                        fue_soplada = True
-                if not fue_soplada:
-                    self.main_window.evaluar_coronacion(fila, col, valor_pieza)
                 self.main_window.pieza_seleccionada = None
                 self.main_window.movimientos_validos.clear()
-                self.update()
                 self.main_window.registrar_progreso_tablas(hubo_captura=False, valor_pieza_movida=valor_pieza)
+
+                if self.main_window.regla_soplado_automatico and peso_max_arbitraje > 0:
+                    pausado = self.main_window.resolver_soplado_inteligente(
+                        "HUMANO", piezas_max_pre, peso_max_arbitraje,
+                        orig_movido=(f_origen, c_origen), dest_movido=(fila, col),
+                        datos_coronacion=(fila, col, valor_pieza)
+                    )
+
+                    if pausado:
+                        return
+
+                self.main_window.evaluar_coronacion(fila, col, valor_pieza)
+                self.update()
                 self.main_window.cambiar_turno("BOT")
+
                 return
 
         else:
@@ -265,7 +265,6 @@ class TableroDamas(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        # Importante: No activar Antialiasing si el sistema est芍 dando problemas
 
         for f in range(8):
             for c in range(8):
@@ -275,6 +274,10 @@ class TableroDamas(QWidget):
                 painter.fillRect(x, y, 50, 50, color_fondo)
 
                 # 2. Resaltar movimientos v芍lidos
+                if (f, c) in self.main_window.movimientos_validos:
+                    painter.setBrush(QColor(0, 255, 0, 120))
+                    painter.setPen(Qt.PenStyle.NoPen)
+                    painter.drawRect(x, y, 50, 50)
 
                 # 2.5 Resaltar fichas infractoras del BOT cuando el Humano elige cu芍l soplar
                 if self.main_window.esperando_eleccion_soplado and (f, c) in self.main_window.candidatos_soplado_bot:
@@ -282,16 +285,18 @@ class TableroDamas(QWidget):
                     painter.setPen(QPen(QColor("#FF0080"), 3))
                     painter.drawRect(x + 2, y + 2, 46, 46)
 
-                if (f, c) in self.main_window.movimientos_validos:
-                    painter.setBrush(QColor(0, 255, 0, 120))
-                    painter.setPen(Qt.PenStyle.NoPen)
-                    painter.drawRect(x, y, 50, 50)
+                # 2.8 Resaltar en MORADO PARPADEANTE la ficha que ser芍 eliminada por Soplado (3 seg)
+                if self.main_window.en_penalizacion_parpadeo and (f, c) in self.main_window.piezas_a_parpadear:
+                    if self.main_window.color_parpadeo_activo:
+                        painter.setBrush(QColor(176, 38, 255, 190))  # Morado ne車n transl迆cido
+                        painter.setPen(QPen(QColor("#E066FF"), 3))
+                        painter.drawRect(x + 2, y + 2, 46, 46)
 
                 # 3. Extraer pieza de la matriz sagrada
                 try:
                     pieza = self.main_window.MyBoard[f][c]
                 except IndexError:
-                    continue  # Seguridad ante errores de matriz
+                    continue
 
                 if pieza != 0:
                     # Sombra de la pieza
@@ -299,8 +304,12 @@ class TableroDamas(QWidget):
                     painter.setPen(Qt.PenStyle.NoPen)
                     painter.drawEllipse(x + 7, y + 7, 36, 36)
 
-                    # Color de la pieza seg迆n bando
-                    if pieza in (1, 3):  # ROJAS (BOT)
+                    # Color de la pieza seg迆n bando (o morado intenso si est芍 parpadeando)
+                    if (self.main_window.en_penalizacion_parpadeo
+                            and (f, c) in self.main_window.piezas_a_parpadear
+                            and self.main_window.color_parpadeo_activo):
+                        painter.setBrush(QColor("#9D00FF"))
+                    elif pieza in (1, 3):  # ROJAS (BOT)
                         painter.setBrush(QColor("#CC0000"))
                     elif pieza in (2, 4):  # BLANCAS (HUMANO)
                         painter.setBrush(QColor("#F0F0F0"))
@@ -310,7 +319,7 @@ class TableroDamas(QWidget):
 
                     # 4. Dibujar distintivo de REINA
                     if pieza in (3, 4):
-                        painter.setPen(QPen(QColor("#FFD700"), 3))  # Oro
+                        painter.setPen(QPen(QColor("#FFD700"), 3))
                         painter.drawEllipse(x + 12, y + 12, 22, 22)
 
                         painter.setPen(QColor("#FFD700"))
@@ -324,7 +333,6 @@ class TableroDamas(QWidget):
             painter.setPen(QPen(QColor("#00FF00"), 3))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(cs * 50 + 2, fs * 50 + 2, 46, 46)
-
 
 # =====================================================================
 # SEGUNDA PARTE: MOTOR DE JUEGO, CONTADORES E IA DEL BOT
@@ -1635,19 +1643,17 @@ class DamasGame(QMainWindow):
         """Crea una copia absoluta y desconectada de la matriz de juego."""
         return copy.deepcopy(self.MyBoard)
 
-    def resolver_soplado_inteligente(self, bando_infractor, piezas_infractoras, peso_omitido, orig_movido=None, dest_movido=None):
+    def resolver_soplado_inteligente(self, bando_infractor, piezas_infractoras, peso_omitido,
+                                     orig_movido=None, dest_movido=None, datos_coronacion=None):
         """
         Resuelve el soplado por omisi車n:
-        - Si hay 1 infractora de peso m芍ximo: la elimina autom芍ticamente.
-        - Si hay empate (2+ infractoras con el mismo peso m芍ximo):
-            * Contra el BOT: Pausa y permite al Humano elegir cu芍l eliminar.
-            * Contra el HUMANO: El BOT elige eliminar la ficha m芍s peligrosa del Humano.
-        Devuelve True si paus車 el juego esperando clic humano, False si ya resolvi車.
+        - Si hay empate contra el BOT: pausa y permite al Humano elegir cu芍l eliminar.
+        - Si hay 1 infractora (o es contra el Humano): detona 3s de parpadeo morado antes de borrarla.
+        Devuelve True si el turno qued車 pausado (por elecci車n o animaci車n), False si no hubo castigo.
         """
         if not piezas_infractoras:
             return False
 
-        # Mapear si la ficha infractora fue precisamente la que se movi車
         candidatos_reales = []
         for fi, ci in piezas_infractoras:
             if orig_movido and dest_movido and (fi, ci) == orig_movido:
@@ -1660,15 +1666,18 @@ class DamasGame(QMainWindow):
             if len(candidatos_reales) == 1:
                 f_el, c_el = candidatos_reales[0]
                 if self.MyBoard[f_el][c_el] in (1, 3):
-                    self.MyBoard[f_el][c_el] = 0
-                    self.actualizar_contadores_interfaz()
-                    self.status_bar.showMessage(f"?? ?SOPLADO AL BOT! Ficha eliminada en ({f_el}, {c_el}) por omitir captura.")
+                    self.status_bar.showMessage(
+                        f"?? ?SOPLADO AL BOT! Ficha en ({f_el}, {c_el}) omiti車 ruta de {peso_omitido} comidas."
+                    )
+                    self.iniciar_animacion_soplado((f_el, c_el), "HUMANO", datos_coronacion)
+                    return True
                 return False
             else:
-                # Empate de peso: el Humano elige cu芍l eliminar a conveniencia
                 self.esperando_eleccion_soplado = True
                 self.candidatos_soplado_bot = candidatos_reales
-                self.status_bar.showMessage(f"?? ?EMPATE DE SOPLADO ({peso_omitido} comidas)! Elige qu谷 ficha del BOT eliminar.")
+                self.status_bar.showMessage(
+                    f"?? ?EMPATE DE SOPLADO ({peso_omitido} comidas)! Elige qu谷 ficha del BOT eliminar."
+                )
                 self.tablero.update()
                 return True
 
@@ -1677,19 +1686,19 @@ class DamasGame(QMainWindow):
             if len(candidatos_reales) == 1:
                 f_el, c_el = candidatos_reales[0]
             else:
-                # El BOT eval迆a qu谷 ficha le conviene m芍s soplarte (Reinas primero, luego peones m芍s avanzados)
                 def peligro_ficha_humana(coord):
                     fh, ch = coord
                     val = self.MyBoard[fh][ch]
-                    peso_pieza = 100 if val == 4 else (50 + (7 - fh) * 5)
-                    return peso_pieza
+                    return 100 if val == 4 else (50 + (7 - fh) * 5)
 
                 f_el, c_el = max(candidatos_reales, key=peligro_ficha_humana)
 
             if self.MyBoard[f_el][c_el] in (2, 4):
-                self.MyBoard[f_el][c_el] = 0
-                self.actualizar_contadores_interfaz()
-                self.status_bar.showMessage(f"?? ?BOBA! El BOT eligi車 soplarte la ficha en ({f_el}, {c_el}).")
+                self.status_bar.showMessage(
+                    f"?? ?BOBA! Ficha en ({f_el}, {c_el}) penalizada por omitir captura de {peso_omitido} ficha(s)."
+                )
+                self.iniciar_animacion_soplado((f_el, c_el), "BOT", datos_coronacion)
+                return True
             return False
 
     def cargar_memoria_bot(self):
@@ -1730,6 +1739,57 @@ class DamasGame(QMainWindow):
     def obtener_huella_compacta(self, tablero):
         """Convierte la matriz 8x8 en una cadena 迆nica para indexar en JSON."""
         return "".join(str(celda) for fila in tablero for celda in fila)
+
+    def iniciar_animacion_soplado(self, coord_victima, turno_siguiente, datos_coronacion=None):
+        """Hace parpadear en morado la ficha penalizada durante 3 segundos antes de borrarla."""
+        self.interrumpir_timers_combo()
+        self.en_penalizacion_parpadeo = True
+        self.color_parpadeo_activo = True
+        self.piezas_a_parpadear = [coord_victima]
+        self.pendiente_post_soplado = (coord_victima, turno_siguiente, datos_coronacion)
+
+        self.tablero.update()
+
+        # Parpadeo cada 200ms
+        self.timer_ciclo_color = QTimer(self)
+        self.timer_ciclo_color.timeout.connect(self.alternar_color_parpadeo)
+        self.timer_ciclo_color.start(200)
+
+        # Duraci車n total de 3000ms (3 segundos) antes de eliminar la ficha
+        self.timer_parpadeo = QTimer(self)
+        self.timer_parpadeo.setSingleShot(True)
+        self.timer_parpadeo.timeout.connect(self.finalizar_animacion_soplado)
+        self.timer_parpadeo.start(3000)
+
+    def finalizar_animacion_soplado(self):
+        """Elimina la ficha tras los 3 segundos de advertencia morada y contin迆a el flujo."""
+        datos = getattr(self, "pendiente_post_soplado", None)
+        self.interrumpir_timers_combo()
+
+        if not datos:
+            return
+
+        (f_el, c_el), turno_siguiente, datos_coronacion = datos
+        self.pendiente_post_soplado = None
+
+        # Eliminar la ficha infractora
+        if 0 <= f_el < 8 and 0 <= c_el < 8:
+            self.MyBoard[f_el][c_el] = 0
+        self.actualizar_contadores_interfaz()
+
+        # Si la pieza que movi車 NO fue la eliminada, evaluar si corona
+        if datos_coronacion:
+            fc, cc, val_c = datos_coronacion
+            if (fc, cc) != (f_el, c_el) and self.MyBoard[fc][cc] == val_c:
+                self.evaluar_coronacion(fc, cc, val_c)
+
+        self.tablero.update()
+
+        if turno_siguiente == "HUMANO":
+            self.datos_cierre_turno_bot = None
+            self.finalizar_turno_bot()
+        else:
+            self.cambiar_turno("BOT")
 
 
 if __name__ == '__main__':
